@@ -1,0 +1,17 @@
+{
+  "username": "nas-user",
+  "drives": [
+    { "letter": "Z", "share": "homes" }
+  ],
+  "hosts": [
+    {
+      "name": "lan",
+      "address": "192.168.1.10",
+      "requireGatewayMac": ["aa:bb:cc:dd:ee:ff"]
+    },
+    {
+      "name": "tailscale",
+      "address": "100.64.0.10"
+    }
+  ]
+}
