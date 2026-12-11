@@ -256,7 +256,7 @@ function Get-NasName {
 }
 
 # Turns mappings that point at the NAS into config "drives" entries. A server
-# matches by its full name or, for FQDNs like LZong-NAS.local, by its first label.
+# matches by its full name or, for FQDNs like NAS.local, by its first label.
 function Find-NasDrive {
     param(
         [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Mapping,
