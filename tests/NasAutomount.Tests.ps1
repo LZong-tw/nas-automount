@@ -122,6 +122,53 @@ Describe 'Save-NasCredential' {
     }
 }
 
+Describe 'Get-NasName' {
+    It 'returns every host address plus the aliases' {
+        $config = '{"hosts":[{"address":"192.168.1.10"},{"address":"100.64.0.10"}],"aliases":["nas"]}' | ConvertFrom-Json
+        Get-NasName -Config $config | Should -Be '192.168.1.10', '100.64.0.10', 'nas'
+    }
+    It 'works without aliases' {
+        $config = '{"hosts":[{"address":"192.168.1.10"},{"address":"100.64.0.10"}]}' | ConvertFrom-Json
+        Get-NasName -Config $config | Should -Be '192.168.1.10', '100.64.0.10'
+    }
+}
+
+Describe 'Find-NasDrive' {
+    BeforeAll {
+        $script:names = 'nas', 'nas.example.com', '192.168.1.10', '100.64.0.10'
+        function script:Map($local, $remote) { [pscustomobject]@{ LocalPath = $local; RemotePath = $remote } }
+    }
+    It 'keeps only mappings to the NAS, by any of its names' {
+        $r = Find-NasDrive -NasName $names -Mapping @(
+            (Map 'Z:' '\\nas.example.com\homes'),
+            (Map 'M:' '\\192.168.1.10\music'),
+            (Map 'X:' '\\otherpc\share'),
+            (Map 'Q:' '\\100.64.0.10\video')
+        )
+        $r.letter | Should -Be 'M', 'Q', 'Z'
+        ($r | Where-Object letter -eq 'Z').share | Should -Be 'homes'
+    }
+    It 'matches a short name against an FQDN case-insensitively' {
+        (Find-NasDrive -NasName $names -Mapping @(Map 'P:' '\\NAS.local\photo')).share | Should -Be 'photo'
+    }
+    It 'does not match a server that only shares a domain suffix' {
+        Find-NasDrive -NasName $names -Mapping @(Map 'P:' '\\other.example.com\photo') | Should -BeNullOrEmpty
+    }
+    It 'keeps subfolders and drops a trailing backslash' {
+        (Find-NasDrive -NasName $names -Mapping @(Map 'P:' '\\nas\photo\2024\')).share | Should -Be 'photo\2024'
+    }
+    It 'takes the first entry for a letter seen twice' {
+        $r = @(Find-NasDrive -NasName $names -Mapping @((Map 'z:' '\\nas\homes'), (Map 'Z' '\\nas\music')))
+        $r.Count | Should -Be 1
+        $r[0].letter | Should -Be 'Z'
+        $r[0].share | Should -Be 'homes'
+    }
+    It 'skips mappings without a drive letter or share' {
+        Find-NasDrive -NasName $names -Mapping @((Map '' '\\nas\homes'), (Map 'Y:' '\\nas'), (Map 'W:' $null)) |
+            Should -BeNullOrEmpty
+    }
+}
+
 Describe 'Resolve-StablePwshPath' {
     BeforeAll {
         $script:aliasDir = Join-Path $TestDrive 'WindowsApps'

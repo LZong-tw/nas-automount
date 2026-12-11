@@ -37,11 +37,16 @@ Copy-Item config.example.json config.json   # then edit it
 | Key | Meaning |
 |---|---|
 | `username` | SMB account on the NAS |
-| `drives` | drive letter and share name to map |
+| `drives` | drive letter and share to map; a share may include a subfolder (`photo\\2024`) |
+| `aliases` | optional other names of the NAS (DDNS name, NetBIOS name), used only to find existing mappings |
 | `hosts` | addresses to try in order; `requireGatewayMac` limits a host to networks with that gateway |
 
 `Install.ps1`:
 
+0. If `config.json` has no `drives`, or you pass `-ImportExisting`, it reads this PC's
+   current drive mappings, keeps the ones pointing at a host address or alias, shows
+   the list and, once you confirm, writes it to `drives`. Imported letters replace
+   configured ones.
 1. Asks for the NAS password once and logs in to the first reachable host with it. If the
    login fails, it stops and saves nothing. Otherwise it stores the password in Windows
    Credential Manager for every host address (via `CredWrite`, so the password never

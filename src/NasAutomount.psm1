@@ -238,6 +238,45 @@ function Save-NasCredential {
     $target
 }
 
+# Current mappings, including persistent ones Windows has not reconnected yet.
+function Get-DriveMapping {
+    $list = @(Get-SmbMapping -ErrorAction SilentlyContinue | Where-Object LocalPath |
+        ForEach-Object { [pscustomobject]@{ LocalPath = $_.LocalPath; RemotePath = $_.RemotePath } })
+    foreach ($key in Get-ChildItem HKCU:\Network -ErrorAction SilentlyContinue) {
+        $list += [pscustomobject]@{ LocalPath = "$($key.PSChildName):"; RemotePath = $key.GetValue('RemotePath') }
+    }
+    $list
+}
+
+# Not $Config.hosts.address: on an array that resolves to Array.Address(), not each host's address.
+function Get-NasName {
+    param([Parameter(Mandatory)][pscustomobject]$Config)
+    @($Config.hosts | ForEach-Object { $_.address }) +
+        @($Config.PSObject.Properties['aliases'].Value | Where-Object { $_ })
+}
+
+# Turns mappings that point at the NAS into config "drives" entries. A server
+# matches by its full name or, for FQDNs like LZong-NAS.local, by its first label.
+function Find-NasDrive {
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Mapping,
+        [Parameter(Mandatory)][string[]]$NasName
+    )
+    $names = $NasName | ForEach-Object { $_.ToLowerInvariant() }
+    $byLetter = [ordered]@{}
+    foreach ($m in $Mapping) {
+        if ($m.LocalPath -notmatch '^([A-Za-z]):?$') { continue }
+        $letter = $Matches[1].ToUpperInvariant()
+        if ($byLetter.Contains($letter)) { continue }
+        if ("$($m.RemotePath)" -notmatch '^\\\\([^\\]+)\\(.+?)\\*$') { continue }
+        $server = $Matches[1].ToLowerInvariant()
+        $share = $Matches[2]
+        if ($names -notcontains $server -and $names -notcontains ($server -split '\.')[0]) { continue }
+        $byLetter[$letter] = [pscustomobject]@{ letter = $letter; share = $share }
+    }
+    $byLetter.Values | Sort-Object letter
+}
+
 # Store-installed pwsh lives in a versioned folder that disappears on the next update.
 # The app execution alias in WindowsApps keeps working across updates.
 function Resolve-StablePwshPath {
@@ -306,4 +345,4 @@ function New-NasTaskXml {
 
 Export-ModuleMember -Function Write-NasLog, ConvertTo-NormalizedMac, Get-UncHost, Test-TcpPort,
     Get-DefaultGatewayMac, Select-NasHost, Get-MountAction, Invoke-NasAutomount,
-    Write-NasCredential, Test-NasCredential, Save-NasCredential, Resolve-StablePwshPath, New-NasTaskXml
+    Write-NasCredential, Test-NasCredential, Save-NasCredential, Get-DriveMapping, Get-NasName, Find-NasDrive, Resolve-StablePwshPath, New-NasTaskXml
