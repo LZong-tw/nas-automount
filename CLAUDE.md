@@ -9,3 +9,5 @@ PowerShell 7 tool that maps NAS SMB drives over the LAN at home and over Tailsca
   default gateway matches. Tests in `tests/` cover this; keep them failing if the gate is removed.
 - Never pass passwords on a command line; credentials go through `Write-NasCredential` (CredWrite).
 - Run `Invoke-Pester .\tests` (Pester 5+) before committing. Every bug fix gets a test.
+- To show a new test fails on the old code, run Pester in a fresh `pwsh -NoProfile` process.
+  In the same session, the newer module stays loaded and the old code appears to pass.

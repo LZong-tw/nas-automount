@@ -238,6 +238,20 @@ function Save-NasCredential {
     $target
 }
 
+# Store-installed pwsh lives in a versioned folder that disappears on the next update.
+# The app execution alias in WindowsApps keeps working across updates.
+function Resolve-StablePwshPath {
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [string]$AliasDir = (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps')
+    )
+    if ($Path -match '\\WindowsApps\\Microsoft\.PowerShell(Preview)?_[^\\]+\\pwsh\.exe$') {
+        $alias = Join-Path $AliasDir ($(if ($Matches[1]) { 'pwsh-preview.exe' } else { 'pwsh.exe' }))
+        if (Test-Path $alias) { return $alias }
+    }
+    $Path
+}
+
 function New-NasTaskXml {
     param(
         [Parameter(Mandatory)][string]$UserId,
@@ -292,4 +306,4 @@ function New-NasTaskXml {
 
 Export-ModuleMember -Function Write-NasLog, ConvertTo-NormalizedMac, Get-UncHost, Test-TcpPort,
     Get-DefaultGatewayMac, Select-NasHost, Get-MountAction, Invoke-NasAutomount,
-    Write-NasCredential, Test-NasCredential, Save-NasCredential, New-NasTaskXml
+    Write-NasCredential, Test-NasCredential, Save-NasCredential, Resolve-StablePwshPath, New-NasTaskXml

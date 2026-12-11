@@ -122,6 +122,29 @@ Describe 'Save-NasCredential' {
     }
 }
 
+Describe 'Resolve-StablePwshPath' {
+    BeforeAll {
+        $script:aliasDir = Join-Path $TestDrive 'WindowsApps'
+        New-Item -ItemType Directory $aliasDir | Out-Null
+        New-Item -ItemType File (Join-Path $aliasDir 'pwsh.exe') | Out-Null
+        New-Item -ItemType File (Join-Path $aliasDir 'pwsh-preview.exe') | Out-Null
+        $script:store = 'C:\Program Files\WindowsApps\Microsoft.PowerShell_7.7.1.0_x64__8wekyb3d8bbwe\pwsh.exe'
+    }
+    It 'swaps a versioned Store path for the alias' {
+        Resolve-StablePwshPath $store -AliasDir $aliasDir | Should -Be (Join-Path $aliasDir 'pwsh.exe')
+    }
+    It 'uses the preview alias for Store preview builds' {
+        Resolve-StablePwshPath 'C:\Program Files\WindowsApps\Microsoft.PowerShellPreview_7.8.0.0_x64__8wekyb3d8bbwe\pwsh.exe' -AliasDir $aliasDir |
+            Should -Be (Join-Path $aliasDir 'pwsh-preview.exe')
+    }
+    It 'leaves an MSI install path alone' {
+        Resolve-StablePwshPath 'C:\Program Files\PowerShell\7\pwsh.exe' -AliasDir $aliasDir | Should -Be 'C:\Program Files\PowerShell\7\pwsh.exe'
+    }
+    It 'keeps the Store path when the alias is missing' {
+        Resolve-StablePwshPath $store -AliasDir (Join-Path $TestDrive 'none') | Should -Be $store
+    }
+}
+
 Describe 'New-NasTaskXml' {
     BeforeAll {
         $script:xml = [xml](New-NasTaskXml -UserId 'PC\me&you' -PwshPath 'C:\Program Files\PowerShell\7\pwsh.exe' -ScriptPath 'C:\x y\Mount-NasDrives.ps1')

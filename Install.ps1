@@ -27,7 +27,7 @@ foreach ($d in $config.drives) {
 }
 
 $xml = New-NasTaskXml -UserId "$env:USERDOMAIN\$env:USERNAME" `
-    -PwshPath (Get-Process -Id $PID).Path `
+    -PwshPath (Resolve-StablePwshPath (Get-Process -Id $PID).Path) `
     -ScriptPath (Join-Path $PSScriptRoot 'Mount-NasDrives.ps1')
 Register-ScheduledTask -TaskName $TaskName -Xml $xml -Force | Out-Null
 Write-Host "Registered scheduled task '$TaskName' (at logon and on network connect)"
