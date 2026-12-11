@@ -77,6 +77,51 @@ Describe 'Get-MountAction' {
     }
 }
 
+Describe 'Save-NasCredential' {
+    BeforeAll {
+        $script:Config = [pscustomobject]@{
+            hosts = @($Lan, $Ts)
+            drives = @([pscustomobject]@{ letter = 'Z'; share = 'homes' })
+        }
+        $script:Cred = [pscredential]::new('user', (ConvertTo-SecureString 'pw' -AsPlainText -Force))
+    }
+    BeforeEach {
+        $script:written = @()
+        $script:tested = @()
+    }
+
+    It 'saves nothing when the password is rejected' {
+        {
+            Save-NasCredential -Config $Config -Credential $Cred `
+                -SelectHost { $Ts } `
+                -TestCredential { throw 'The user name or password is incorrect.' } `
+                -WriteCredential { param($t) $script:written += $t }
+        } | Should -Throw '*password is incorrect*Nothing was saved*'
+        $script:written | Should -BeNullOrEmpty
+    }
+
+    It 'saves nothing and skips the check when no host is reachable' {
+        {
+            Save-NasCredential -Config $Config -Credential $Cred `
+                -SelectHost { $null } `
+                -TestCredential { param($a) $script:tested += $a } `
+                -WriteCredential { param($t) $script:written += $t }
+        } | Should -Throw '*Nothing was saved*'
+        $script:tested | Should -BeNullOrEmpty
+        $script:written | Should -BeNullOrEmpty
+    }
+
+    It 'checks the selected host, then saves for every host' {
+        $r = Save-NasCredential -Config $Config -Credential $Cred `
+            -SelectHost { $Ts } `
+            -TestCredential { param($a, $s) $script:tested += "\\$a\$s" } `
+            -WriteCredential { param($t) $script:written += $t }
+        $r.name | Should -Be 'tailscale'
+        $script:tested | Should -Be @('\\100.64.0.10\homes')
+        $script:written | Should -Be @('192.168.1.10', '100.64.0.10')
+    }
+}
+
 Describe 'New-NasTaskXml' {
     BeforeAll {
         $script:xml = [xml](New-NasTaskXml -UserId 'PC\me&you' -PwshPath 'C:\Program Files\PowerShell\7\pwsh.exe' -ScriptPath 'C:\x y\Mount-NasDrives.ps1')

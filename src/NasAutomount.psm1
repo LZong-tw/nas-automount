@@ -199,6 +199,45 @@ public static extern bool CredWrite(ref CREDENTIAL credential, int flags);
     }
 }
 
+function Test-NasCredential {
+    param(
+        [Parameter(Mandatory)][string]$Address,
+        [Parameter(Mandatory)][string]$Share,
+        [Parameter(Mandatory)][pscredential]$Credential
+    )
+    $name = 'nasauto' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+    try {
+        New-PSDrive -Name $name -PSProvider FileSystem -Root "\\$Address\$Share" -Credential $Credential -ErrorAction Stop | Out-Null
+        Get-ChildItem "${name}:\" -ErrorAction Stop | Select-Object -First 1 | Out-Null
+    } finally {
+        Remove-PSDrive -Name $name -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Checks the password against the NAS before anything is stored, so a typo
+# fails here instead of silently at the next logon.
+function Save-NasCredential {
+    param(
+        [Parameter(Mandatory)]$Config,
+        [Parameter(Mandatory)][pscredential]$Credential,
+        [scriptblock]$SelectHost = { param($Hosts) Select-NasHost -Hosts $Hosts -GatewayMacs @(Get-DefaultGatewayMac) },
+        [scriptblock]$TestCredential = { param($Address, $Share, $Cred) Test-NasCredential -Address $Address -Share $Share -Credential $Cred },
+        [scriptblock]$WriteCredential = { param($Target, $Cred) Write-NasCredential -Target $Target -Credential $Cred }
+    )
+    $target = & $SelectHost $Config.hosts
+    if (-not $target) { throw 'No NAS address is reachable, so the password cannot be checked. Nothing was saved.' }
+
+    $share = @($Config.drives)[0].share
+    try {
+        & $TestCredential $target.address $share $Credential
+    } catch {
+        throw "Login to \\$($target.address)\$share as $($Credential.UserName) failed: $($_.Exception.Message) Nothing was saved."
+    }
+
+    foreach ($h in $Config.hosts) { & $WriteCredential $h.address $Credential }
+    $target
+}
+
 function New-NasTaskXml {
     param(
         [Parameter(Mandatory)][string]$UserId,
@@ -253,4 +292,4 @@ function New-NasTaskXml {
 
 Export-ModuleMember -Function Write-NasLog, ConvertTo-NormalizedMac, Get-UncHost, Test-TcpPort,
     Get-DefaultGatewayMac, Select-NasHost, Get-MountAction, Invoke-NasAutomount,
-    Write-NasCredential, New-NasTaskXml
+    Write-NasCredential, Test-NasCredential, Save-NasCredential, New-NasTaskXml

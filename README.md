@@ -42,8 +42,10 @@ Copy-Item config.example.json config.json   # then edit it
 
 `Install.ps1`:
 
-1. Asks for the NAS password once and stores it in Windows Credential Manager for every
-   host address (via `CredWrite`, so the password never appears on a command line).
+1. Asks for the NAS password once and logs in to the first reachable host with it. If the
+   login fails, it stops and saves nothing. Otherwise it stores the password in Windows
+   Credential Manager for every host address (via `CredWrite`, so the password never
+   appears on a command line).
 2. Removes existing mappings for the configured letters, including persistent ones.
    It refuses if files are open on them.
 3. Registers the `nas-automount` scheduled task for the current user, without elevation,

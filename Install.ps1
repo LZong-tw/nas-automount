@@ -12,10 +12,8 @@ if (-not (Test-Path $ConfigPath)) {
 $config = Get-Content $ConfigPath -Raw | ConvertFrom-Json
 
 $cred = Get-Credential -UserName $config.username -Message 'NAS SMB account'
-foreach ($h in $config.hosts) {
-    Write-NasCredential -Target $h.address -Credential $cred
-    Write-Host "Saved credential for $($h.address)"
-}
+$checked = Save-NasCredential -Config $config -Credential $cred
+Write-Host "Password verified against $($checked.address); saved for $(($config.hosts.address) -join ', ')"
 
 # Old persistent mappings make Windows retry a dead path at every logon.
 foreach ($d in $config.drives) {
